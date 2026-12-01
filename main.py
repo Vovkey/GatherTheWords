@@ -1,8 +1,7 @@
-import pygame
-import random
 import math
+import random
 
-import tray
+import pygame
 
 TILE_COUNTS = {
     "A": 9, "B": 2, "C": 2, "D": 4, "E": 12, "F": 2, "G": 3, "H": 2, "I": 9,
@@ -11,6 +10,19 @@ TILE_COUNTS = {
 }
 POOL = "".join(ch * n for ch, n in TILE_COUNTS.items())
 MARGIN = 120
+
+POINTS = {
+    **dict.fromkeys("AEIOULNSTR", 1), **dict.fromkeys("DG", 2),
+    **dict.fromkeys("BCMP", 3), **dict.fromkeys("FHVWY", 4),
+    "K": 5, "J": 8, "X": 8, "Q": 10, "Z": 10,
+}
+
+def load_words(path="words.txt"):
+    with open(path) as f:
+        words = (line.strip() for line in f)
+        return {w.upper() for w in words if len(w) >= 3 and w.isalpha()}
+
+WORDS = load_words()
 
 rng = random.Random()
 
@@ -69,6 +81,10 @@ def slot_center(i):
     left = (W - total) // 2
     return Vector2(left + i * (SLOT + GAP) + SLOT / 2, TRAY_Y)
 
+def score_word(word):
+    base = sum(POINTS[c] for c in word)
+    return base * (len(word) - 2)
+
 pygame.init()
 screen = pygame.display.set_mode((W, H))
 pygame.display.set_caption("Gather The Words")
@@ -76,6 +92,11 @@ clock = pygame.time.Clock()
 title_font = pygame.font.SysFont("georgia", 30, bold=True)
 letters = []
 tray = []
+score = 0
+message = ""
+message_color = (200, 220, 200)
+message_tiner = 0.0
+ui_font = pygame.font.SysFont("georgia", 22)
 spawn_timer = 0.0
 SPAWN_INTERVAL = 0.9
 
@@ -92,9 +113,16 @@ while running:
                 running = False
             elif event.key == pygame.K_BACKSPACE and tray:
                 tray.pop()
-            elif event.key == pygame.K_RETURN:
-                print("submitted", "".join(l.char for l in tray))
-                tray.clear()
+            elif event.key == pygame.K_RETURN and tray:
+                word = "".join(l.char for l in tray)
+                if word in WORDS:
+                    gained = score_word(word)
+                    score += gained
+                    message, message_color = f"{word} +{gained}", (150, 230, 150)
+                    tray.clear()
+                else:
+                    message, message_color = f"{word} isn't a word", (240, 130, 120)
+                message_tiner = 1.5
             elif event.unicode.isalpha() and len(tray) < SLOTS:
                 typed = event.unicode.upper()
                 for letter in letters:
@@ -116,6 +144,7 @@ while running:
     for i, letter in enumerate(tray):
         letter.target = slot_center(i)
         letter.update(dt)
+    message_tiner = max(0, message_tiner - dt)
 
     screen.fill(BG)
     for letter in letters:
@@ -128,6 +157,10 @@ while running:
         pygame.draw.rect(screen, (96, 130, 100), rect, 2, border_radius=10)
     for letter in tray:
         letter.draw(screen, title_font)
+    screen.blit(ui_font.render(f"Score: {score}", True, (200, 220, 200)), (16, 12))
+    if message_tiner > 0:
+        img = ui_font.render(message, True, message_color)
+        screen.blit(img, img.get_rect(center=(W // 2, TRAY_Y - 60)))
     pygame.display.flip()
 
 pygame.quit()
