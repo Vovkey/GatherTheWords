@@ -1,5 +1,7 @@
 import math
 import random
+import sys
+from datetime import date
 
 import pygame
 
@@ -31,7 +33,13 @@ def streak_mult(streak):
 
 WORDS = load_words()
 
-rng = random.Random()
+def make_rng():
+    if "--random" in sys.argv:
+        return random.Random(), "Free play"
+    seed = int(date.today().strftime("%Y%m%d"))
+    return random.Random(seed), f"Daily {date.today().isoformat()}"
+
+rng, mode_label = make_rng()
 
 W, H = 960, 640
 BG = (28, 44, 34)
@@ -132,6 +140,7 @@ while running:
                     best_word, best_gain = "", 0
                     spawn_timer, message_tiner = 0.0, 0.0
                     streak, since_last = 0, STREAK_WINDOW + 1
+                    rng, mode_label = make_rng()
             elif event.key == pygame.K_BACKSPACE and tray:
                 tray.pop()
             elif event.key == pygame.K_RETURN and tray:
@@ -228,7 +237,8 @@ while running:
         pygame.draw.rect(screen, (244, 226, 166), (16, 76, int(160 * remaining), 6), border_radius=3)
 
 
-
+    label_img = ui_font.render(mode_label, True, (150, 180, 155))
+    screen.blit(label_img, label_img.get_rect(center=(W // 2, 22)))
     pygame.display.flip()
 
 pygame.quit()
