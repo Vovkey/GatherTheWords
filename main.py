@@ -11,6 +11,8 @@ TILE_COUNTS = {
 POOL = "".join(ch * n for ch, n in TILE_COUNTS.items())
 MARGIN = 120
 
+STREAK_WINDOW = 5.0
+
 ROUND_TIME  = 60
 
 POINTS = {
@@ -23,6 +25,9 @@ def load_words(path="words.txt"):
     with open(path) as f:
         words = (line.strip() for line in f)
         return {w.upper() for w in words if len(w) >= 3 and w.isalpha()}
+
+def streak_mult(streak):
+    return 1 + 0.25 * min(streak, 8)
 
 WORDS = load_words()
 
@@ -95,6 +100,8 @@ title_font = pygame.font.SysFont("georgia", 30, bold=True)
 letters = []
 tray = []
 score = 0
+streak = 0
+since_last = STREAK_WINDOW + 1
 time_left = ROUND_TIME
 game_over = False
 best_word, best_gain = "", 0
@@ -124,14 +131,21 @@ while running:
                     score, time_left, game_over = 0, ROUND_TIME, False
                     best_word, best_gain = "", 0
                     spawn_timer, message_tiner = 0.0, 0.0
+                    streak, since_last = 0, STREAK_WINDOW + 1
             elif event.key == pygame.K_BACKSPACE and tray:
                 tray.pop()
             elif event.key == pygame.K_RETURN and tray:
                 word = "".join(l.char for l in tray)
                 if word in WORDS:
-                    gained = score_word(word)
+                    if since_last <= STREAK_WINDOW:
+                        streak += 1
+                    else:
+                        streak = 0
+                    since_last = 0.0
+                    gained0 = score_word(word)
+                    gained = round(score_word(word) * streak_mult(streak))
                     score += gained
-                    time_left += gained * 0.5
+                    time_left += gained0 * 0.5
                     if gained > best_gain:
                         best_word, best_gain = word, gained
                     message, message_color = f"{word} +{gained}", (150, 230, 150)
@@ -153,6 +167,10 @@ while running:
         if time_left <= 0:
             time_left = 0
             game_over = True
+
+        since_last += dt
+        if since_last > STREAK_WINDOW:
+            streak = 0
 
         spawn_timer += dt
         while spawn_timer >= SPAWN_INTERVAL:
@@ -202,6 +220,14 @@ while running:
         for font, text, color, dy in lines:
             img = font.render(text, True, color)
             screen.blit(img, img.get_rect(center=(W // 2, H // 2 + dy)))
+
+    if streak > 0 and not game_over:
+        remaining = max(0.0, 1 - since_last / STREAK_WINDOW)
+        label = ui_font.render(f"Streak {streak}  x{streak_mult(streak):g}", True, (244, 226, 166))
+        screen.blit(label, (16, 44))
+        pygame.draw.rect(screen, (244, 226, 166), (16, 76, int(160 * remaining), 6), border_radius=3)
+
+
 
     pygame.display.flip()
 
