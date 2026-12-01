@@ -11,6 +11,8 @@ TILE_COUNTS = {
 POOL = "".join(ch * n for ch, n in TILE_COUNTS.items())
 MARGIN = 120
 
+ROUND_TIME  = 60
+
 POINTS = {
     **dict.fromkeys("AEIOULNSTR", 1), **dict.fromkeys("DG", 2),
     **dict.fromkeys("BCMP", 3), **dict.fromkeys("FHVWY", 4),
@@ -93,6 +95,10 @@ title_font = pygame.font.SysFont("georgia", 30, bold=True)
 letters = []
 tray = []
 score = 0
+time_left = ROUND_TIME
+game_over = False
+best_word, best_gain = "", 0
+big_font = pygame.font.SysFont("georgia", 56, bold=True)
 message = ""
 message_color = (200, 220, 200)
 message_tiner = 0.0
@@ -111,6 +117,13 @@ while running:
         elif event.type == pygame.KEYDOWN:
             if event.key == pygame.K_ESCAPE:
                 running = False
+            elif game_over:
+                if event.key == pygame.K_SPACE:
+                    letters.clear()
+                    tray.clear()
+                    score, time_left, game_over = 0, ROUND_TIME, False
+                    best_word, best_gain = "", 0
+                    spawn_timer, message_tiner = 0.0, 0.0
             elif event.key == pygame.K_BACKSPACE and tray:
                 tray.pop()
             elif event.key == pygame.K_RETURN and tray:
@@ -118,6 +131,9 @@ while running:
                 if word in WORDS:
                     gained = score_word(word)
                     score += gained
+                    time_left += gained * 0.5
+                    if gained > best_gain:
+                        best_word, best_gain = word, gained
                     message, message_color = f"{word} +{gained}", (150, 230, 150)
                     tray.clear()
                 else:
@@ -132,19 +148,26 @@ while running:
                         tray.append(letter)
                         break
 
-    spawn_timer += dt
-    while spawn_timer >= SPAWN_INTERVAL:
-        spawn_timer -= SPAWN_INTERVAL
-        letters.append(spawn_letter())
+    if not game_over:
+        time_left -= dt
+        if time_left <= 0:
+            time_left = 0
+            game_over = True
 
-    for letter in letters:
-        letter.update(dt)
-    letters = [l for l in letters
-               if -MARGIN <= l.pos.x <= W + MARGIN and -MARGIN <= l.pos.y <= H + MARGIN]
-    for i, letter in enumerate(tray):
-        letter.target = slot_center(i)
-        letter.update(dt)
-    message_tiner = max(0, message_tiner - dt)
+        spawn_timer += dt
+        while spawn_timer >= SPAWN_INTERVAL:
+            spawn_timer -= SPAWN_INTERVAL
+            letters.append(spawn_letter())
+
+        for letter in letters:
+            letter.update(dt)
+        letters = [l for l in letters
+                   if -MARGIN <= l.pos.x <= W + MARGIN and -MARGIN <= l.pos.y <= H + MARGIN]
+        for i, letter in enumerate(tray):
+            letter.target = slot_center(i)
+            letter.update(dt)
+
+        message_tiner = max(0, message_tiner - dt)
 
     screen.fill(BG)
     for letter in letters:
@@ -161,6 +184,25 @@ while running:
     if message_tiner > 0:
         img = ui_font.render(message, True, message_color)
         screen.blit(img, img.get_rect(center=(W // 2, TRAY_Y - 60)))
+
+    timer_color = (240, 130, 120) if time_left <= 10 else (200, 220, 200)
+    screen.blit(ui_font.render(f"Time: {math.ceil(time_left)}", True, timer_color), (W - 130, 12))
+
+    if game_over:
+        shade = pygame.Surface((W, H), pygame.SRCALPHA)
+        shade.fill((0, 0, 0, 170))
+        screen.blit(shade, (0, 0))
+        lines = [
+            (big_font, "Times's up!", (244, 226, 166), -90),
+            (ui_font, f"Score: {score}", (200, 220, 200), -20),
+            (ui_font, f"Best word: {best_word} (+{best_gain})" if best_word else "No words this round",
+            (200, 220, 200), 20),
+            (ui_font, "Space to play again | Esc to quit", (150, 180, 155), 80),
+        ]
+        for font, text, color, dy in lines:
+            img = font.render(text, True, color)
+            screen.blit(img, img.get_rect(center=(W // 2, H // 2 + dy)))
+
     pygame.display.flip()
 
 pygame.quit()
