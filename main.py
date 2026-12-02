@@ -1,90 +1,17 @@
 import math
-import random
-import sys
-from datetime import date
 
 import pygame
 
-TILE_COUNTS = {
-    "A": 9, "B": 2, "C": 2, "D": 4, "E": 12, "F": 2, "G": 3, "H": 2, "I": 9,
-    "J": 1, "K": 1, "L": 4, "M": 2, "N": 6, "O": 8, "P": 2, "Q": 1, "R": 6,
-    "S": 4, "T": 6, "U": 4, "V": 2, "W": 2, "X": 1, "Y": 2, "Z": 1,
-}
-POOL = "".join(ch * n for ch, n in TILE_COUNTS.items())
-MARGIN = 120
-
-STREAK_WINDOW = 5.0
-
-ROUND_TIME  = 60
-
-POINTS = {
-    **dict.fromkeys("AEIOULNSTR", 1), **dict.fromkeys("DG", 2),
-    **dict.fromkeys("BCMP", 3), **dict.fromkeys("FHVWY", 4),
-    "K": 5, "J": 8, "X": 8, "Q": 10, "Z": 10,
-}
-
-def load_words(path="words.txt"):
-    with open(path) as f:
-        words = (line.strip() for line in f)
-        return {w.upper() for w in words if len(w) >= 3 and w.isalpha()}
-
-def streak_mult(streak):
-    return 1 + 0.25 * min(streak, 8)
-
-WORDS = load_words()
-
-def make_rng():
-    if "--random" in sys.argv:
-        return random.Random(), "Free play"
-    seed = int(date.today().strftime("%Y%m%d"))
-    return random.Random(seed), f"Daily {date.today().isoformat()}"
+from daily import make_rng
+from letters import spawn_letter
+from settings import (BG, GAP, MARGIN, RADIUS, ROUND_TIME, SLOT, SLOTS,
+                      SPAWN_INTERVAL, STREAK_WINDOW, TRAY_Y, H, W)
+from tray import draw_slots
+from words import WORDS, score_word, streak_mult
 
 rng, mode_label = make_rng()
 
-W, H = 960, 640
-BG = (28, 44, 34)
-
 from pygame import Vector2
-
-RADIUS = 26
-
-class Letter:
-    def __init__(self, char, pos, vel):
-        self.char = char
-        self.pos = Vector2(pos)
-        self.vel = Vector2(vel)
-        self.target = None
-
-    def contains(self, p):
-        return self.pos.distance_to(p) <= RADIUS
-
-    def update(self, dt):
-        if self.target is None:
-            self.pos += self.vel * dt
-        else:
-            k = 1 - math.exp(-14 * dt)
-            self.pos += (self.target - self.pos) * k
-
-    def draw(self, surface, font):
-        center = (int(self.pos.x), int(self.pos.y))
-        pygame.draw.circle(surface, (244, 226, 166), center, RADIUS)
-        pygame.draw.circle(surface, (120, 86, 40), center, RADIUS, 3)
-        img = font.render(self.char, True, (70, 46, 20))
-        surface.blit(img, img.get_rect(center=center))
-
-def spawn_letter():
-    off = RADIUS + 10
-    speed = rng.uniform(45, 95)
-    edge = rng.randrange(4)
-    if edge == 0:
-        pos, direction = (-off, rng.uniform(0, H * 0.75)), Vector2(1, rng.uniform(-0.3, 0.3))
-    elif edge == 1:
-        pos, direction = (W + off, rng.uniform(0, H * 0.75)), Vector2(-1, rng.uniform(-0.3, 0.3))
-    elif edge == 2:
-        pos, direction = (rng.uniform(0, W), -off), Vector2(rng.uniform(-0.3, 0.3), 1)
-    else:
-        pos, direction = (rng.uniform(0, W), H + off), Vector2(rng.uniform(-0.3, 0.3), -1)
-    return Letter(rng.choice(POOL), pos, direction.normalize() * speed)
 
 SLOTS = 10
 SLOT = 56
@@ -95,10 +22,6 @@ def slot_center(i):
     total = SLOTS * SLOT + (SLOTS - 1) * GAP
     left = (W - total) // 2
     return Vector2(left + i * (SLOT + GAP) + SLOT / 2, TRAY_Y)
-
-def score_word(word):
-    base = sum(POINTS[c] for c in word)
-    return base * (len(word) - 2)
 
 pygame.init()
 screen = pygame.display.set_mode((W, H))
@@ -119,7 +42,6 @@ message_color = (200, 220, 200)
 message_tiner = 0.0
 ui_font = pygame.font.SysFont("georgia", 22)
 spawn_timer = 0.0
-SPAWN_INTERVAL = 0.9
 
 
 running = True
@@ -184,7 +106,7 @@ while running:
         spawn_timer += dt
         while spawn_timer >= SPAWN_INTERVAL:
             spawn_timer -= SPAWN_INTERVAL
-            letters.append(spawn_letter())
+            letters.append(spawn_letter(rng))
 
         for letter in letters:
             letter.update(dt)
@@ -199,12 +121,7 @@ while running:
     screen.fill(BG)
     for letter in letters:
         letter.draw(screen, title_font)
-    for i in range(SLOTS):
-        c = slot_center(i)
-        rect = pygame.Rect(0, 0, SLOT, SLOT)
-        rect.center = (int(c.x), int(c.y))
-        pygame.draw.rect(screen, (40, 58, 46), rect, border_radius=10)
-        pygame.draw.rect(screen, (96, 130, 100), rect, 2, border_radius=10)
+    draw_slots(screen)
     for letter in tray:
         letter.draw(screen, title_font)
     screen.blit(ui_font.render(f"Score: {score}", True, (200, 220, 200)), (16, 12))
