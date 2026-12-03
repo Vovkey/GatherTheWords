@@ -2,6 +2,7 @@ import math
 
 import pygame
 
+from save import get_best, record
 from daily import make_rng
 from letters import spawn_letter
 from settings import (BG, GAP, MARGIN, RADIUS, ROUND_TIME, SLOT, SLOTS,
@@ -30,6 +31,8 @@ clock = pygame.time.Clock()
 title_font = pygame.font.SysFont("georgia", 30, bold=True)
 letters = []
 tray = []
+best = get_best(mode_label)
+new_best = False
 score = 0
 streak = 0
 since_last = STREAK_WINDOW + 1
@@ -63,6 +66,7 @@ while running:
                     spawn_timer, message_tiner = 0.0, 0.0
                     streak, since_last = 0, STREAK_WINDOW + 1
                     rng, mode_label = make_rng()
+                    best, new_best = get_best(mode_label), False
             elif event.key == pygame.K_BACKSPACE and tray:
                 tray.pop()
             elif event.key == pygame.K_RETURN and tray:
@@ -98,6 +102,9 @@ while running:
         if time_left <= 0:
             time_left = 0
             game_over = True
+            new_best = record(mode_label, score)
+            if new_best:
+                best = score
 
         since_last += dt
         if since_last > STREAK_WINDOW:
@@ -147,6 +154,11 @@ while running:
             img = font.render(text, True, color)
             screen.blit(img, img.get_rect(center=(W // 2, H // 2 + dy)))
 
+        if new_best:
+            img = ui_font.render("New best!", True, (150, 230, 150))
+            screen.blit(img, img.get_rect(center=(W // 2, H // 2 + 50)))
+
+
     if streak > 0 and not game_over:
         remaining = max(0.0, 1 - since_last / STREAK_WINDOW)
         label = ui_font.render(f"Streak {streak}  x{streak_mult(streak):g}", True, (244, 226, 166))
@@ -156,6 +168,7 @@ while running:
 
     label_img = ui_font.render(mode_label, True, (150, 180, 155))
     screen.blit(label_img, label_img.get_rect(center=(W // 2, 22)))
+    screen.blit(ui_font.render(f"Best: {best}", True, (150, 180, 155)), (W - 130, 44))
     pygame.display.flip()
 
 pygame.quit()
