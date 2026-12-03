@@ -6,6 +6,7 @@ from daily import make_rng
 from letters import spawn_letter
 from particles import Particles
 from save import get_best, record
+from share import build_share_text, copy_text
 from settings import (BG, MARGIN, ROUND_TIME, SLOTS, SPAWN_INTERVAL,
                       STREAK_WINDOW, TRAY_Y, H, W)
 from sounds import Sounds
@@ -26,6 +27,9 @@ tray = []
 best = get_best(mode_label)
 new_best = False
 score = 0
+words_found = []
+max_streak = 0
+copied_note = ""
 particles = Particles()
 shake_timer = 0.0
 SHAKE_TIME = 0.3
@@ -63,7 +67,18 @@ while running:
                     rng, mode_label = make_rng()
                     best, new_best = get_best(mode_label), False
                     particles.items.clear()
+                    words_found, max_streak, copied_note = [], 0, ""
                     shake_timer = 0.0
+
+                elif event.key == pygame.K_c:
+                    text = build_share_text(mode_label, score, words_found, max_streak)
+                    if copy_text(text):
+                        copied_note = "Copied to clipboard!"
+                    else:
+                        print(text)
+                        copied_note = "Clipboard unavailable, printed in terminal"
+
+
             elif event.key == pygame.K_BACKSPACE and tray:
                 tray.pop()
             elif event.key == pygame.K_RETURN and tray:
@@ -77,6 +92,8 @@ while running:
                     gained0 = score_word(word)
                     gained = round(score_word(word) * streak_mult(streak))
                     score += gained
+                    words_found.append(word)
+                    max_streak = max(max_streak, streak)
                     time_left += gained0 * 0.5
                     if gained > best_gain:
                         best_word, best_gain = word, gained
@@ -157,7 +174,7 @@ while running:
             (ui_font, f"Score: {score}", (200, 220, 200), -20),
             (ui_font, f"Best word: {best_word} (+{best_gain})" if best_word else "No words this round",
             (200, 220, 200), 20),
-            (ui_font, "Space to play again | Esc to quit", (150, 180, 155), 80),
+            (ui_font, "Space to play again || C to copy result || Esc to quit", (150, 180, 155), 80),
         ]
         for font, text, color, dy in lines:
             img = font.render(text, True, color)
@@ -167,6 +184,9 @@ while running:
             img = ui_font.render("New best!", True, (150, 230, 150))
             screen.blit(img, img.get_rect(center=(W // 2, H // 2 + 50)))
 
+        if copied_note:
+            img = ui_font.render(copied_note, True, (150, 230, 150))
+            screen.blit(img, img.get_rect(center=(W // 2, H // 2 + 115)))
 
     if streak > 0 and not game_over:
         remaining = max(0.0, 1 - since_last / STREAK_WINDOW)
