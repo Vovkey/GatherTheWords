@@ -2,7 +2,9 @@ import math
 
 import pygame
 
+import particles
 from save import get_best, record
+from particles import Particles
 from daily import make_rng
 from letters import spawn_letter
 from settings import (BG, GAP, MARGIN, RADIUS, ROUND_TIME, SLOT, SLOTS,
@@ -34,6 +36,9 @@ tray = []
 best = get_best(mode_label)
 new_best = False
 score = 0
+particles = Particles()
+shake_timer = 0.0
+SHAKE_TIME = 0.3
 streak = 0
 since_last = STREAK_WINDOW + 1
 time_left = ROUND_TIME
@@ -67,6 +72,8 @@ while running:
                     streak, since_last = 0, STREAK_WINDOW + 1
                     rng, mode_label = make_rng()
                     best, new_best = get_best(mode_label), False
+                    particles.items.clear()
+                    shake_timer = 0.0
             elif event.key == pygame.K_BACKSPACE and tray:
                 tray.pop()
             elif event.key == pygame.K_RETURN and tray:
@@ -84,9 +91,12 @@ while running:
                     if gained > best_gain:
                         best_word, best_gain = word, gained
                     message, message_color = f"{word} +{gained}", (150, 230, 150)
+                    for l in tray:
+                        particles.burst(l.pos, (244, 226, 166), 6 + 2 * streak)
                     tray.clear()
                 else:
                     message, message_color = f"{word} isn't a word", (240, 130, 120)
+                    shake_timer = SHAKE_TIME
                 message_tiner = 1.5
             elif event.unicode.isalpha() and len(tray) < SLOTS:
                 typed = event.unicode.upper()
@@ -125,12 +135,17 @@ while running:
 
         message_tiner = max(0, message_tiner - dt)
 
+    particles.update(dt)
+    shake_timer = max(0.0, shake_timer - dt)
+
     screen.fill(BG)
     for letter in letters:
         letter.draw(screen, title_font)
-    draw_slots(screen)
+    shake = (math.sin(shake_timer * 70) * 8 * (shake_timer / SHAKE_TIME), 0)
+    draw_slots(screen, shake)
     for letter in tray:
-        letter.draw(screen, title_font)
+        letter.draw(screen, title_font, shake)
+    particles.draw(screen)
     screen.blit(ui_font.render(f"Score: {score}", True, (200, 220, 200)), (16, 12))
     if message_tiner > 0:
         img = ui_font.render(message, True, message_color)

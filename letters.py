@@ -26,8 +26,8 @@ class Letter:
             k = 1 - math.exp(-14 * dt)
             self.pos += (self.target - self.pos) * k
 
-    def draw(self, surface, font):
-        center = (int(self.pos.x), int(self.pos.y))
+    def draw(self, surface, font, offset=(0, 0)):
+        center = (int(self.pos.x + offset[0]), int(self.pos.y + offset[1]))
         pygame.draw.circle(surface, (244, 226, 166), center, RADIUS)
         pygame.draw.circle(surface, (120, 86, 40), center, RADIUS, 3)
         img = font.render(self.char, True, (70, 46, 20))
