@@ -2,31 +2,21 @@ import math
 
 import pygame
 
-import particles
-from save import get_best, record
-from particles import Particles
 from daily import make_rng
 from letters import spawn_letter
-from settings import (BG, GAP, MARGIN, RADIUS, ROUND_TIME, SLOT, SLOTS,
-                      SPAWN_INTERVAL, STREAK_WINDOW, TRAY_Y, H, W)
-from tray import draw_slots
+from particles import Particles
+from save import get_best, record
+from settings import (BG, MARGIN, ROUND_TIME, SLOTS, SPAWN_INTERVAL,
+                      STREAK_WINDOW, TRAY_Y, H, W)
+from sounds import Sounds
+from tray import draw_slots, slot_center
 from words import WORDS, score_word, streak_mult
 
 rng, mode_label = make_rng()
 
-from pygame import Vector2
-
-SLOTS = 10
-SLOT = 56
-GAP = 8
-TRAY_Y = H - 70
-
-def slot_center(i):
-    total = SLOTS * SLOT + (SLOTS - 1) * GAP
-    left = (W - total) // 2
-    return Vector2(left + i * (SLOT + GAP) + SLOT / 2, TRAY_Y)
-
+pygame.mixer.pre_init(44100, -16, 1, 512, allowedchanges=0)
 pygame.init()
+sfx = Sounds()
 screen = pygame.display.set_mode((W, H))
 pygame.display.set_caption("Gather The Words")
 clock = pygame.time.Clock()
@@ -91,12 +81,14 @@ while running:
                     if gained > best_gain:
                         best_word, best_gain = word, gained
                     message, message_color = f"{word} +{gained}", (150, 230, 150)
+                    sfx.good[min(streak, 8)].play()
                     for l in tray:
                         particles.burst(l.pos, (244, 226, 166), 6 + 2 * streak)
                     tray.clear()
                 else:
                     message, message_color = f"{word} isn't a word", (240, 130, 120)
                     shake_timer = SHAKE_TIME
+                    sfx.bad.play()
                 message_tiner = 1.5
             elif event.unicode.isalpha() and len(tray) < SLOTS:
                 typed = event.unicode.upper()
@@ -105,6 +97,7 @@ while running:
                     if letter.char == typed and visible:
                         letters.remove(letter)
                         tray.append(letter)
+                        sfx.pick.play()
                         break
 
     if not game_over:
@@ -112,6 +105,7 @@ while running:
         if time_left <= 0:
             time_left = 0
             game_over = True
+            sfx.over.play()
             new_best = record(mode_label, score)
             if new_best:
                 best = score

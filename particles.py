@@ -4,6 +4,7 @@ import random
 import pygame
 from pygame import Vector2
 
+
 class Particles:
     def __init__(self):
         self.items = []
