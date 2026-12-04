@@ -12,8 +12,10 @@ from settings import (BG, MARGIN, ROUND_TIME, SLOTS, SPAWN_INTERVAL,
 from sounds import Sounds
 from tray import draw_slots, slot_center
 from words import WORDS, score_word, streak_mult
+from modes import MODES
 
-rng, mode_label = make_rng()
+mode = MODES[0]
+rng, mode_label = make_rng(mode)
 
 pygame.mixer.pre_init(44100, -16, 1, 512, allowedchanges=0)
 pygame.init()
@@ -35,8 +37,17 @@ shake_timer = 0.0
 SHAKE_TIME = 0.3
 streak = 0
 since_last = STREAK_WINDOW + 1
-time_left = ROUND_TIME
+time_left = mode.round_time
 game_over = False
+in_menu = True
+start_round = False
+menu_index = 0
+small_font = pygame.font.SysFont("georgia", 16)
+BUTTON_W, BUTTON_H = 440, 64
+button_rects = [
+    pygame.Rect(W // 2 - BUTTON_W // 2, 150 + i * (BUTTON_H + 16), BUTTON_W, BUTTON_H)
+    for i in range(len(MODES))
+]
 best_word, best_gain = "", 0
 big_font = pygame.font.SysFont("georgia", 56, bold=True)
 message = ""
@@ -53,22 +64,36 @@ while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
+
+        elif in_menu and event.type == pygame.MOUSEMOTION:
+            for i, rect in enumerate(button_rects):
+                if rect.collidepoint(event.pos):
+                    menu_index = i
+
+        elif in_menu and event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            for i, rect in enumerate(button_rects):
+                if rect.collidepoint(event.pos) and MODES[i].enabled:
+                    mode, in_menu, start_round = MODES[i], False, True
+
         elif event.type == pygame.KEYDOWN:
             if event.key == pygame.K_ESCAPE:
                 running = False
+
+            elif in_menu:
+                if event.key == pygame.K_DOWN:
+                    menu_index = (menu_index + 1) % len(MODES)
+                elif event.key == pygame.K_UP:
+                    menu_index = (menu_index - 1) % len(MODES)
+                elif event.key in (pygame.K_RETURN, pygame.K_SPACE) and MODES[menu_index].enabled:
+                    mode, in_menu, start_round = MODES[menu_index], False, True
+
+
             elif game_over:
                 if event.key == pygame.K_SPACE:
-                    letters.clear()
-                    tray.clear()
-                    score, time_left, game_over = 0, ROUND_TIME, False
-                    best_word, best_gain = "", 0
-                    spawn_timer, message_tiner = 0.0, 0.0
-                    streak, since_last = 0, STREAK_WINDOW + 1
-                    rng, mode_label = make_rng()
-                    best, new_best = get_best(mode_label), False
-                    particles.items.clear()
-                    words_found, max_streak, copied_note = [], 0, ""
-                    shake_timer = 0.0
+                    start_round = True
+
+                elif event.key == pygame.K_m:
+                    in_menu = True
 
                 elif event.key == pygame.K_c:
                     text = build_share_text(mode_label, score, words_found, max_streak)
