@@ -2,7 +2,7 @@ import math
 
 import pygame
 
-from daily import make_rng
+from daily import make_rng, label_for
 from letters import spawn_letter
 from particles import Particles
 from save import get_best, record
@@ -16,6 +16,10 @@ from modes import MODES
 
 mode = MODES[0]
 rng, mode_label = make_rng(mode)
+
+def load_menu_bests():
+    return {m.key: get_best(label_for(m)) for m in MODES}
+
 
 pygame.mixer.pre_init(44100, -16, 1, 512, allowedchanges=0)
 pygame.init()
@@ -31,6 +35,8 @@ best = get_best(mode_label)
 new_best = False
 score = 0
 words_found = []
+word_log = []
+menu_bests = load_menu_bests()
 max_streak = 0
 copied_note = ""
 particles = Particles()
@@ -57,6 +63,10 @@ message_color = (200, 220, 200)
 message_tiner = 0.0
 ui_font = pygame.font.SysFont("georgia", 22)
 spawn_timer = 0.0
+
+def draw_centered(font, text, color, y):
+    img = font.render(text, True, color)
+    screen.blit(img, img.get_rect(center=(W // 2, y)))
 
 
 running = True
@@ -87,6 +97,7 @@ while running:
             elif paused:
                 if event.key == pygame.K_m:
                     paused, in_menu  = False, True
+                    menu_bests = load_menu_bests()
                 elif event.key == pygame.K_q:
                     running = False
 
@@ -105,6 +116,7 @@ while running:
 
                 elif event.key == pygame.K_m:
                     in_menu = True
+                    menu_bests = load_menu_bests()
 
                 elif event.key == pygame.K_c:
                     text = build_share_text(mode_label, score, words_found, max_streak)
@@ -130,6 +142,7 @@ while running:
                     gained = round(score_word(word) * streak_mult(streak) * gold_mult)
                     score += gained
                     words_found.append(word)
+                    word_log.append((word, gained))
                     max_streak = max(max_streak, streak)
                     time_left += gained0 * mode.time_per_point
                     if gained > best_gain:
@@ -170,6 +183,7 @@ while running:
         shake_timer = 0.0
         words_found, max_streak, copied_note = [], 0, ""
         recent_spawns.clear()
+        word_log = []
 
     if not game_over and not in_menu and not paused:
         time_left -= dt
@@ -222,26 +236,37 @@ while running:
 
     if game_over:
         shade = pygame.Surface((W, H), pygame.SRCALPHA)
-        shade.fill((0, 0, 0, 170))
+        shade.fill((0, 0, 0, 200))
         screen.blit(shade, (0, 0))
-        lines = [
-            (big_font, "Times's up!", (244, 226, 166), -90),
-            (ui_font, f"Score: {score}", (200, 220, 200), -20),
-            (ui_font, f"Best word: {best_word} (+{best_gain})" if best_word else "No words this round",
-            (200, 220, 200), 20),
-            (ui_font, "Space: again | M: menu | C: copy result | Esc: quit", (150, 180, 155), 80),
-        ]
-        for font, text, color, dy in lines:
-            img = font.render(text, True, color)
-            screen.blit(img, img.get_rect(center=(W // 2, H // 2 + dy)))
 
+        draw_centered(big_font, "Time's up!", (244, 226, 166), 70)
+        draw_centered(ui_font, f"Score: {score}", (200, 220, 200), 130)
         if new_best:
-            img = ui_font.render("New best!", True, (150, 230, 150))
-            screen.blit(img, img.get_rect(center=(W // 2, H // 2 + 50)))
+            draw_centered(ui_font, "New best!", (150, 230, 150), 162)
+
+        if word_log:
+            longest = max(word_log, key=lambda w: (len(w[0]), w[1]))
+            ranked = sorted(word_log, key=lambda w: w[1], reverse=True)
+            draw_centered(ui_font,
+                f"{len(word_log)} words | longest: {longest[0]} ({len(longest[0])}) letters",
+                (200, 220, 200), 205)
+
+            for i, entry in enumerate (ranked[:12]):
+                col, row = divmod(i, 6)
+                color = (244, 226, 166) if entry == longest else (200, 220, 200)
+                img = ui_font.render(f"{entry[0]} +{entry[1]}", True, color)
+                screen.blit(img, (W // 2 - 230 + col * 260, 255 + row * 30))
+            if len(ranked) > 12:
+                draw_centered(small_font, f"+ {len(ranked) - 12} more", (150, 180, 155), 445)
+
+        else:
+            draw_centered(ui_font, "No words this round", (200, 220, 200), 220)
+
+        draw_centered(small_font, "Space: again | M: menu | C: copy result | Esc: quit",
+            (150, 180, 155), H - 60)
 
         if copied_note:
-            img = ui_font.render(copied_note, True, (150, 230, 150))
-            screen.blit(img, img.get_rect(center=(W // 2, H // 2 + 115)))
+            draw_centered(small_font, copied_note, (150, 230, 150), H -32)
 
     if streak > 0 and not game_over:
         remaining = max(0.0, 1 - since_last / mode.streak_window)
@@ -281,6 +306,10 @@ while running:
             name = ui_font.render(m.name, True, color)
             screen.blit(name, name.get_rect(midtop=(rect.centerx, rect.y + 10)))
             blurb = small_font.render(m.blurb, True, color)
+            if m.enabled:
+                best_img = small_font.render(f"Best: {menu_bests[m.key]}", True, color)
+                screen.blit(best_img, best_img.get_rect(midright=(rect.right -16, rect.y + 24)))
+
             screen.blit(blurb, blurb.get_rect(midtop=(rect.centerx, rect.y + 38)))
 
         rules = [
