@@ -2,6 +2,7 @@ import shutil
 import subprocess
 import sys
 
+
 def tile(word):
     n = len(word)
     return "-" if n <= 4 else "=" if n <= 6 else "#"

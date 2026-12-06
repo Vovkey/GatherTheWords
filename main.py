@@ -2,17 +2,18 @@ import math
 
 import pygame
 
-from daily import make_rng, label_for
+from background import Motes, make_background
+from daily import label_for, make_rng
 from letters import spawn_letter
+from modes import MODES
 from particles import Particles
 from save import get_best, record
+from settings import (BG, MARGIN, ROUND_TIME, SLOTS, SPAWN_INTERVAL, TRAY_Y, H,
+                      W)
 from share import build_share_text, copy_text
-from settings import (BG, MARGIN, ROUND_TIME, SLOTS, SPAWN_INTERVAL,
-                      TRAY_Y, H, W)
 from sounds import Sounds
 from tray import draw_slots, slot_center
 from words import WORDS, score_word, streak_mult
-from modes import MODES
 
 mode = MODES[0]
 rng, mode_label = make_rng(mode)
@@ -28,6 +29,8 @@ screen = pygame.display.set_mode((W, H))
 pygame.display.set_caption("Gather The Words")
 clock = pygame.time.Clock()
 title_font = pygame.font.SysFont("georgia", 30, bold=True)
+background = make_background()
+motes = Motes()
 letters = []
 recent_spawns =[]
 tray = []
@@ -217,8 +220,10 @@ while running:
     if not paused:
         particles.update(dt)
         shake_timer = max(0.0, shake_timer - dt)
+        motes.update(dt)
 
-    screen.fill(BG)
+    screen.blit(background, (0, 0))
+    motes.draw(screen)
     for letter in letters:
         letter.draw(screen, title_font)
     shake = (math.sin(shake_timer * 70) * 8 * (shake_timer / SHAKE_TIME), 0)
