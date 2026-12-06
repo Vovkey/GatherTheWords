@@ -12,12 +12,25 @@ TILE_COUNTS = {
 }
 POOL = "".join(ch * n for ch, n in TILE_COUNTS.items())
 
+VOWELS = "AEIOU"
+VOWEL_POOL = "".join(ch * n for ch, n in TILE_COUNTS.items() if ch in VOWELS)
+
+def next_char(rng, recent):
+    if len(recent) >= 3 and not any(c in VOWELS for c in recent[-3:]):
+        ch = rng.choice(VOWEL_POOL)
+    else:
+        ch = rng.choice(POOL)
+    recent.append(ch)
+    del recent[:-4]
+    return ch
+
 class Letter:
-    def __init__(self, char, pos, vel):
+    def __init__(self, char, pos, vel, gold=False):
         self.char = char
         self.pos = Vector2(pos)
         self.vel = Vector2(vel)
         self.target = None
+        self.gold = gold
 
     def update(self, dt):
         if self.target is None:
@@ -34,7 +47,7 @@ class Letter:
         surface.blit(img, img.get_rect(center=center))
 
 
-def spawn_letter(rng):
+def spawn_letter(rng, recent):
     off = RADIUS + 10
     speed = rng.uniform(45, 95)
     edge = rng.randrange(4)
@@ -46,4 +59,4 @@ def spawn_letter(rng):
         pos, direction = (rng.uniform(0, W), -off), Vector2(rng.uniform(-0.3, 0.3), 1)
     else:
         pos, direction = (rng.uniform(0, W), H + off), Vector2(rng.uniform(-0.3, 0.3), -1)
-    return Letter(rng.choice(POOL), pos, direction.normalize() * speed)
+    return Letter(next_char(rng, recent), pos, direction.normalize() * speed)

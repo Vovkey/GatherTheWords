@@ -11,3 +11,5 @@ SLOTS = 10
 SLOT = 56
 GAP = 8
 TRAY_Y = H - 70
+
+GOLD_CHANCE = 0.08

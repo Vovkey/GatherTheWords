@@ -8,7 +8,7 @@ from particles import Particles
 from save import get_best, record
 from share import build_share_text, copy_text
 from settings import (BG, MARGIN, ROUND_TIME, SLOTS, SPAWN_INTERVAL,
-                      STREAK_WINDOW, TRAY_Y, H, W)
+                      TRAY_Y, H, W)
 from sounds import Sounds
 from tray import draw_slots, slot_center
 from words import WORDS, score_word, streak_mult
@@ -25,6 +25,7 @@ pygame.display.set_caption("Gather The Words")
 clock = pygame.time.Clock()
 title_font = pygame.font.SysFont("georgia", 30, bold=True)
 letters = []
+recent_spawns =[]
 tray = []
 best = get_best(mode_label)
 new_best = False
@@ -36,7 +37,7 @@ particles = Particles()
 shake_timer = 0.0
 SHAKE_TIME = 0.3
 streak = 0
-since_last = STREAK_WINDOW + 1
+since_last = mode.streak_window + 1
 time_left = mode.round_time
 game_over = False
 in_menu = True
@@ -119,7 +120,7 @@ while running:
             elif event.key == pygame.K_RETURN and tray:
                 word = "".join(l.char for l in tray)
                 if word in WORDS:
-                    if since_last <= STREAK_WINDOW:
+                    if since_last <= mode.streak_window:
                         streak += 1
                     else:
                         streak = 0
@@ -129,7 +130,7 @@ while running:
                     score += gained
                     words_found.append(word)
                     max_streak = max(max_streak, streak)
-                    time_left += gained0 * 0.5
+                    time_left += gained0 * mode.time_per_point
                     if gained > best_gain:
                         best_word, best_gain = word, gained
                     message, message_color = f"{word} +{gained}", (150, 230, 150)
@@ -160,12 +161,13 @@ while running:
         score, time_left, game_over = 0, mode.round_time, False
         best_word, best_gain = "", 0
         spawn_timer, message_tiner = 0.0, 0.0
-        streak, since_last = 0, STREAK_WINDOW + 1
+        streak, since_last = 0, mode.streak_window + 1
         best, new_best = get_best(mode_label), False
         particles.items.clear()
         paused = False
         shake_timer = 0.0
         words_found, max_streak, copied_note = [], 0, ""
+        recent_spawns.clear()
 
     if not game_over and not in_menu and not paused:
         time_left -= dt
@@ -178,13 +180,13 @@ while running:
                 best = score
 
         since_last += dt
-        if since_last > STREAK_WINDOW:
+        if since_last > mode.streak_window:
             streak = 0
 
         spawn_timer += dt
         while spawn_timer >= mode.spawn_interval:
             spawn_timer -= mode.spawn_interval
-            letters.append(spawn_letter(rng))
+            letters.append(spawn_letter(rng, recent_spawns))
 
         for letter in letters:
             letter.update(dt)
@@ -240,7 +242,7 @@ while running:
             screen.blit(img, img.get_rect(center=(W // 2, H // 2 + 115)))
 
     if streak > 0 and not game_over:
-        remaining = max(0.0, 1 - since_last / STREAK_WINDOW)
+        remaining = max(0.0, 1 - since_last / mode.streak_window)
         label = ui_font.render(f"Streak {streak}  x{streak_mult(streak):g}", True, (244, 226, 166))
         screen.blit(label, (16, 44))
         pygame.draw.rect(screen, (244, 226, 166), (16, 76, int(160 * remaining), 6), border_radius=3)
