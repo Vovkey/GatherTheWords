@@ -40,6 +40,7 @@ since_last = STREAK_WINDOW + 1
 time_left = mode.round_time
 game_over = False
 in_menu = True
+paused = False
 start_round = False
 menu_index = 0
 small_font = pygame.font.SysFont("georgia", 16)
@@ -77,7 +78,16 @@ while running:
 
         elif event.type == pygame.KEYDOWN:
             if event.key == pygame.K_ESCAPE:
-                running = False
+                if in_menu or game_over:
+                    running = False
+                else:
+                    paused = not paused
+
+            elif paused:
+                if event.key == pygame.K_m:
+                    paused, in_menu  = False, True
+                elif event.key == pygame.K_q:
+                    running = False
 
             elif in_menu:
                 if event.key == pygame.K_DOWN:
@@ -153,10 +163,11 @@ while running:
         streak, since_last = 0, STREAK_WINDOW + 1
         best, new_best = get_best(mode_label), False
         particles.items.clear()
+        paused = False
         shake_timer = 0.0
         words_found, max_streak, copied_note = [], 0, ""
 
-    if not game_over and not in_menu:
+    if not game_over and not in_menu and not paused:
         time_left -= dt
         if time_left <= 0:
             time_left = 0
@@ -185,8 +196,9 @@ while running:
 
         message_tiner = max(0, message_tiner - dt)
 
-    particles.update(dt)
-    shake_timer = max(0.0, shake_timer - dt)
+    if not paused:
+        particles.update(dt)
+        shake_timer = max(0.0, shake_timer - dt)
 
     screen.fill(BG)
     for letter in letters:
@@ -237,6 +249,14 @@ while running:
     label_img = ui_font.render(mode_label, True, (150, 180, 155))
     screen.blit(label_img, label_img.get_rect(center=(W // 2, 22)))
     screen.blit(ui_font.render(f"Best: {best}", True, (150, 180, 155)), (W - 130, 44))
+
+    if paused:
+        screen.fill(BG)
+        img = big_font.render("Paused", True, (244, 226, 166))
+        screen.blit(img, img.get_rect(center=(W // 2, H // 2 - 60)))
+        for i, text in enumerate(["Esc: resume", "M: main menu", "Q: quit"]):
+            img = ui_font.render(text, True, (200, 220, 200))
+            screen.blit(img, img.get_rect(center=(W // 2, H // 2 + 10 + i * 36)))
 
     if in_menu:
         screen.fill(BG)
