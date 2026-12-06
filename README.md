@@ -24,4 +24,4 @@ A word game where Leafs float across the screen and you have to gather them to c
 - Blity: 30 seconds, more time pressure.
 
 
-Made for hack club terra, which's theme was **GATHER** this week. So I made a game where you _gather_ words. That's it, I didn't have any better ideas.
+Made for hack club terra, which's theme was **GATHER** this week. So I made a game where you _gather_ words. Very creative, I know.
