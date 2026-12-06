@@ -2,7 +2,9 @@ import json
 from json.decoder import JSONDecodeError
 from pathlib import Path
 
-SAVE_PATH = Path(__file__).with_name("save.json")
+from paths import data_dir
+
+SAVE_PATH = data_dir() / "save.json"
 
 def _load():
     try:
