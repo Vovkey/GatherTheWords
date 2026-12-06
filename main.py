@@ -142,7 +142,21 @@ while running:
                         sfx.pick.play()
                         break
 
-    if not game_over:
+    if start_round:
+        start_round = False
+        rng, mode_label = make_rng(mode)
+        letters.clear()
+        tray.clear()
+        score, time_left, game_over = 0, mode.round_time, False
+        best_word, best_gain = "", 0
+        spawn_timer, message_tiner = 0.0, 0.0
+        streak, since_last = 0, STREAK_WINDOW + 1
+        best, new_best = get_best(mode_label), False
+        particles.items.clear()
+        shake_timer = 0.0
+        words_found, max_streak, copied_note = [], 0, ""
+
+    if not game_over and not in_menu:
         time_left -= dt
         if time_left <= 0:
             time_left = 0
@@ -157,8 +171,8 @@ while running:
             streak = 0
 
         spawn_timer += dt
-        while spawn_timer >= SPAWN_INTERVAL:
-            spawn_timer -= SPAWN_INTERVAL
+        while spawn_timer >= mode.spawn_interval:
+            spawn_timer -= mode.spawn_interval
             letters.append(spawn_letter(rng))
 
         for letter in letters:
@@ -199,7 +213,7 @@ while running:
             (ui_font, f"Score: {score}", (200, 220, 200), -20),
             (ui_font, f"Best word: {best_word} (+{best_gain})" if best_word else "No words this round",
             (200, 220, 200), 20),
-            (ui_font, "Space to play again || C to copy result || Esc to quit", (150, 180, 155), 80),
+            (ui_font, "Space: again | M: menu | C: copy result | Esc: quit", (150, 180, 155), 80),
         ]
         for font, text, color, dy in lines:
             img = font.render(text, True, color)
@@ -223,6 +237,40 @@ while running:
     label_img = ui_font.render(mode_label, True, (150, 180, 155))
     screen.blit(label_img, label_img.get_rect(center=(W // 2, 22)))
     screen.blit(ui_font.render(f"Best: {best}", True, (150, 180, 155)), (W - 130, 44))
+
+    if in_menu:
+        screen.fill(BG)
+        img = big_font.render("Gather the Words", True, (244, 226, 166))
+        screen.blit(img, img.get_rect(center=(W // 2, 80)))
+
+        for i, m in enumerate(MODES):
+            rect = button_rects[i]
+            selected = i == menu_index
+            if m.enabled:
+                fill = (60, 92, 68) if selected else (40, 58, 46)
+                border = (244, 226, 166) if selected else (96, 130, 100)
+                color = (244, 226, 166) if selected else (200, 220, 200)
+            else:
+                fill, border, color = (34, 46, 38), (60, 78, 64), (110, 130, 114)
+            pygame.draw.rect(screen, fill, rect, border_radius=12)
+            pygame.draw.rect(screen, border, rect, 2, border_radius=12)
+            name = ui_font.render(m.name, True, color)
+            screen.blit(name, name.get_rect(midtop=(rect.centerx, rect.y + 10)))
+            blurb = small_font.render(m.blurb, True, color)
+            screen.blit(blurb, blurb.get_rect(midtop=(rect.centerx, rect.y + 38)))
+
+        rules = [
+            "Letters drift in from the edges. Type a letter to gather it.",
+            "Backspace drops the last letter. Enter submits a word (3+ letters).",
+            "Longer words score more and every word adds time.",
+            "Words submitted in quick succession build a streak multiplier."
+        ]
+        for i, text in enumerate(rules):
+            img = small_font.render(text, True, (170, 195, 175))
+            screen.blit(img, img.get_rect(center=(W // 2, 440 + i * 26)))
+        hint = small_font.render("Up/Down + Enter, or click a mode", True, (150, 180, 155))
+        screen.blit(hint, hint.get_rect(center=(W // 2, 590)))
+
     pygame.display.flip()
 
 pygame.quit()
