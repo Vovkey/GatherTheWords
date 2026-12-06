@@ -125,18 +125,20 @@ while running:
                     else:
                         streak = 0
                     since_last = 0.0
+                    gold_mult = 2 if any(l.gold for l in tray) else 1
                     gained0 = score_word(word)
-                    gained = round(score_word(word) * streak_mult(streak))
+                    gained = round(score_word(word) * streak_mult(streak) * gold_mult)
                     score += gained
                     words_found.append(word)
                     max_streak = max(max_streak, streak)
                     time_left += gained0 * mode.time_per_point
                     if gained > best_gain:
                         best_word, best_gain = word, gained
-                    message, message_color = f"{word} +{gained}", (150, 230, 150)
+                    message, message_color = f"{word} +{gained}" + ("   GOLD x2" if gold_mult > 1 else ""), (150, 230, 150)
                     sfx.good[min(streak, 8)].play()
                     for l in tray:
-                        particles.burst(l.pos, (244, 226, 166), 6 + 2 * streak)
+                        color = (255, 196, 48) if l.gold else (244, 226, 166)
+                        particles.burst(l.pos, color, 6 + 2 * streak)
                     tray.clear()
                 else:
                     message, message_color = f"{word} isn't a word", (240, 130, 120)

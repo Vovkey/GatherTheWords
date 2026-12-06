@@ -3,7 +3,7 @@ import math
 import pygame
 from pygame import Vector2
 
-from settings import RADIUS, H, W
+from settings import GOLD_CHANCE, RADIUS, H, W
 
 TILE_COUNTS = {
     "A": 9, "B": 2, "C": 2, "D": 4, "E": 12, "F": 2, "G": 3, "H": 2, "I": 9,
@@ -41,11 +41,16 @@ class Letter:
 
     def draw(self, surface, font, offset=(0, 0)):
         center = (int(self.pos.x + offset[0]), int(self.pos.y + offset[1]))
-        pygame.draw.circle(surface, (244, 226, 166), center, RADIUS)
-        pygame.draw.circle(surface, (120, 86, 40), center, RADIUS, 3)
+        if self.gold:
+            pulse = 4 + 3 * math.sin(pygame.time.get_ticks() / 150)
+            pygame.draw.circle(surface, (255, 214, 90), center, int(RADIUS + pulse), 2)
+            fill, border =  (255, 196, 48), (170, 105, 10)
+        else:
+            fill, border = (244, 226, 166), (120, 186, 40)
+        pygame.draw.circle(surface, fill, center, RADIUS)
+        pygame.draw.circle(surface, border, center, RADIUS, 3)
         img = font.render(self.char, True, (70, 46, 20))
         surface.blit(img, img.get_rect(center=center))
-
 
 def spawn_letter(rng, recent):
     off = RADIUS + 10
@@ -59,4 +64,6 @@ def spawn_letter(rng, recent):
         pos, direction = (rng.uniform(0, W), -off), Vector2(rng.uniform(-0.3, 0.3), 1)
     else:
         pos, direction = (rng.uniform(0, W), H + off), Vector2(rng.uniform(-0.3, 0.3), -1)
-    return Letter(next_char(rng, recent), pos, direction.normalize() * speed)
+    char = next_char(rng, recent)
+    gold = rng.random() < GOLD_CHANCE
+    return Letter(char, pos, direction.normalize() * speed, gold)
